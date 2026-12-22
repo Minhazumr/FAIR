@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "evt_golden_0002",
+  "seq": 2,
+  "commitment_id": "cmt_textbook_0001",
+  "event_type": "ANCHOR_DROPPED",
+  "actor_id": "simdev_party_a_0001",
+  "party_a_id": "simdev_party_a_0001",
+  "party_b_id": "simdev_party_b_0002",
+  "rule_version": "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b",
+  "payload": {
+    "from_state": "CREATED",
+    "to_state": "ANCHOR_DROPPED",
+    "vertical": "textbook_exchange",
+    "vertical_outcome": null
+  },
+  "occurred_at": "2026-12-09T09:50:00Z",
+  "prev_hash": "sha256:e7c1f7406e04f9704594d345668d36ad4e6d52121fc79a1195d583b5389d47a3",
+  "event_hash": "sha256:f5ffb9202c6ee17ff62dd91a7fccb12710fbebd8c818fb7bd74253ba1b35f098"
+}

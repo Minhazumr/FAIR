@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "commitment_id": "cmt_textbook_0001",
+  "party_id": "simdev_party_b_0002",
+  "proof_method": "ble_qr",
+  "anchor_pin": {
+    "lat": 23.733,
+    "lon": 90.3929,
+    "timestamp": "2026-12-09T10:02:00Z",
+    "accuracy_meters": 6.5
+  },
+  "verifier_pin": {
+    "lat": 23.7332,
+    "lon": 90.393,
+    "timestamp": "2026-12-09T10:05:30Z",
+    "accuracy_meters": 8.0
+  },
+  "ble_handshake_token": "ble_tok_98f1a2b3c4d5e6f70819",
+  "qr_nonce": "qr_9f8a7b6c5d4e3f2a",
+  "wifi_ip_match": null
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "commitment_id": "cmt_textbook_0001",
+  "party_a_id": "simdev_party_a_0001",
+  "party_b_id": "simdev_party_b_0002",
+  "party_a_pub_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "party_b_pub_key": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "vertical": "textbook_exchange",
+  "rule_id": "rule_textbook_exchange",
+  "rule_version_tag": "1.0.0",
+  "rule_version": "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b",
+  "rule_snapshot": {
+    "rule_id": "rule_textbook_exchange",
+    "vertical": "textbook_exchange",
+    "rule_version_tag": "1.0.0",
+    "proximity_threshold_meters": 50,
+    "zone_a_min_meters": 1000,
+    "presence_timer_seconds": 300,
+    "arrival_window_seconds": 900
+  },
+  "state": "CREATED",
+  "vertical_outcome": null,
+  "meeting_point_hint": {
+    "lat": 23.733,
+    "lon": 90.3929,
+    "label": "Central Library Gate"
+  },
+  "first_arrival_party_id": null,
+  "anchor_pin": null,
+  "ephemeral_qr_nonce": null,
+  "scheduled_at": "2026-12-09T10:00:00Z",
+  "expires_at": "2026-12-09T10:15:00Z",
+  "anchor_dropped_at": null,
+  "presence_deadline_at": null,
+  "proximity_verified_at": null,
+  "resolved_at": null,
+  "created_at": "2026-12-09T09:45:00Z",
+  "updated_at": "2026-12-09T09:45:00Z"
+}

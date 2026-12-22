@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fair.protocol/schemas/proximity-proof.schema.json",
+  "title": "FAIR Proximity Proof Payload",
+  "description": "Localized co-location proof submitted by the second arrival (verifier) against the first arrival's anchor pin. Primary proof uses BLE handshake + ephemeral QR; local Wi-Fi IP match is fallback only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "commitment_id",
+    "party_id",
+    "proof_method",
+    "anchor_pin",
+    "verifier_pin",
+    "qr_nonce"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "commitment_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+    },
+    "party_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$",
+      "description": "SIM+device anchor ID of the verifier (must differ from first_arrival_party_id)."
+    },
+    "proof_method": {
+      "type": "string",
+      "enum": ["ble_qr", "wifi_fallback"]
+    },
+    "anchor_pin": {
+      "$ref": "#/definitions/GeoPin"
+    },
+    "verifier_pin": {
+      "$ref": "#/definitions/GeoPin"
+    },
+    "ble_handshake_token": {
+      "type": ["string", "null"],
+      "minLength": 16,
+      "maxLength": 256,
+      "description": "Ephemeral BLE GATT handshake token exchanged between devices; required when proof_method is 'ble_qr'."
+    },
+    "qr_nonce": {
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 128,
+      "description": "Ephemeral QR nonce generated at anchor drop and scanned by the verifier."
+    },
+    "wifi_ip_match": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["party_a_ip", "party_b_ip"],
+          "properties": {
+            "party_a_ip": {
+              "type": "string",
+              "minLength": 7,
+              "maxLength": 45,
+              "description": "Local IPv4 or IPv6 address observed on Party A's local Wi-Fi interface."
+            },
+            "party_b_ip": {
+              "type": "string",
+              "minLength": 7,
+              "maxLength": 45,
+              "description": "Local IPv4 or IPv6 address observed on Party B's local Wi-Fi interface."
+            },
+            "subnet_cidr": {
+              "type": "string",
+              "maxLength": 49,
+              "description": "Optional shared local Wi-Fi subnet CIDR (e.g. 192.168.1.0/24)."
+            }
+          }
+        }
+      ]
+    },
+    "evaluated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Optional simulation/test clock override when enabled on Resolver."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "proof_method": { "const": "ble_qr" } },
+        "required": ["proof_method"]
+      },
+      "then": {
+        "required": ["ble_handshake_token"],
+        "properties": {
+          "ble_handshake_token": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "proof_method": { "const": "wifi_fallback" } },
+        "required": ["proof_method"]
+      },
+      "then": {
+        "required": ["wifi_ip_match"],
+        "properties": {
+          "wifi_ip_match": {
+            "type": "object",
+            "required": ["party_a_ip", "party_b_ip"]
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "GeoPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lat", "lon", "timestamp"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "accuracy_meters": { "type": "number", "minimum": 0, "maximum": 10000 }
+      }
+    }
+  }
+}

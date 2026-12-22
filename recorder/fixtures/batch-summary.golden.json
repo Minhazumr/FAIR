@@ -1,0 +1,19 @@
+{
+  "batch_id": "batch_20261209_100000Z_0001",
+  "status": "batched",
+  "event_count": 3,
+  "start_seq": 1,
+  "end_seq": 3,
+  "merkle_root": "sha256:1725cd5e31ec19bb0d9f0a855b340a37a761daf2c27c8c09bbb12283fe683779",
+  "ots_anchor": {
+    "batch_id": "batch_20261209_100000Z_0001",
+    "merkle_root": "sha256:1725cd5e31ec19bb0d9f0a855b340a37a761daf2c27c8c09bbb12283fe683779",
+    "mode": "mock_calendar",
+    "status": "mock_anchored",
+    "calendar_url": "mock://local-ots-calendar",
+    "ots_proof_base64": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEIFyXNXjHsGbsNnwqFWzQKN6dh2vLCfIwJu7Eig/5oN3nxEChNDvz8G74vQq4f/PoOL88IAIPf4w0u+QyOGhltb2NrOi8vbG9jYWwtb3RzLWNhbGVuZGFy",
+    "bitcoin_block_height": null,
+    "anchored_at": "2026-12-09T10:00:00.000Z"
+  },
+  "created_at": "2026-12-09T10:00:00.000Z"
+}

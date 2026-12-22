@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "evt_00000001",
+  "seq": 1,
+  "commitment_id": "cmt_textbook_0001",
+  "event_type": "COMMITMENT_CREATED",
+  "event_hash": "sha256:b98d01e9c56e390ee92a455ed46717dbd9446bfebb39257b9d9f6f1ce8b0adf7",
+  "issued_at": "2026-12-09T09:45:00Z",
+  "recorder_pub_key": "2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12",
+  "party_a_receipt": {
+    "receipt_id": "rcpt_00000001_a",
+    "party_id": "simdev_party_a_0001",
+    "role": "party_a",
+    "payload_hash": "sha256:ede35c1f6d62c0ff4d3d8193df14ca112d5bda547d4b28e256724850f0285947",
+    "signature": "f23904c1c4030b01cb969fc6add65778cb3a5cdd963b73c19274a9c9cf8630ced96a19f13cbecbe39a1046d0fefbff0ff6243fefa6762d73bb10b4254c034906"
+  },
+  "party_b_receipt": {
+    "receipt_id": "rcpt_00000001_b",
+    "party_id": "simdev_party_b_0002",
+    "role": "party_b",
+    "payload_hash": "sha256:1d45320ef867f951a8d99b206885032e75b845f1ef2d7eff174e7d8f2e38b484",
+    "signature": "7a25db9bf440ccf3aebbcef1ef27bbba92feafca42c777a1512cad96d8455a4d0c8b85a3ea5fda592e8c32b7b88955e49730f1fa43ae6ddf18fdac28f0f63402"
+  },
+  "merkle_proof": {
+    "batch_id": "batch_20261209_10",
+    "merkle_root": "sha256:379f3d637fce6dc66fccf880d31051e2a8ac58e4fbc197e9c625dc61372517fc",
+    "leaf_hash": "sha256:379f3d637fce6dc66fccf880d31051e2a8ac58e4fbc197e9c625dc61372517fc",
+    "leaf_index": 0,
+    "tree_size": 1,
+    "siblings": []
+  },
+  "ots_anchor": {
+    "batch_id": "batch_20261209_10",
+    "merkle_root": "sha256:379f3d637fce6dc66fccf880d31051e2a8ac58e4fbc197e9c625dc61372517fc",
+    "mode": "mock_calendar",
+    "status": "mock_anchored",
+    "calendar_url": "mock://local-ots-calendar",
+    "ots_proof_base64": "AE9UUwABbW9ja19jYWxlbmRhcl9wcm9vZg==",
+    "bitcoin_block_height": null,
+    "anchored_at": "2026-12-09T10:00:00Z"
+  }
+}

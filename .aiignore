@@ -1,0 +1,7 @@
+# Token-friendly: agents should not read these
+node_modules/
+sim/output/
+recorder/fixtures/
+*.db
+*.sqlite
+*.log

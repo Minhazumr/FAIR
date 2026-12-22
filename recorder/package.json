@@ -1,0 +1,16 @@
+{
+  "name": "fair-recorder",
+  "version": "1.0.0",
+  "description": "FAIR Protocol immutable Recorder core: append-only SQLite event log, dual-party Ed25519 receipts, Merkle batcher, and OpenTimestamps anchoring.",
+  "private": true,
+  "main": "src/index.js",
+  "bin": {
+    "fair-recorder": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "description": "Golden test vectors for RFC 8785 (JCS) canonicalization covering floats (lat/lon, trailing zeros, exponents, -0), UTF-16 code unit key sorting (CJK, accented, emoji, high BMP), and nested objects/arrays.",
+  "vectors": [
+    {
+      "name": "geo_floats_and_neg_zero",
+      "input": {
+        "lon": -122.4194,
+        "lat": 37.7749,
+        "alt": 10.0,
+        "zero": 0.0,
+        "neg_zero": -0
+      },
+      "canonical_json": "{\"alt\":10,\"lat\":37.7749,\"lon\":-122.4194,\"neg_zero\":0,\"zero\":0}",
+      "sha256": "sha256:992056b4c37e7c991ad7eb421d0ad257420be1ab44cea4dd379cdcf4cf194931"
+    },
+    {
+      "name": "scientific_exponents",
+      "input": {
+        "huge": 1e+21,
+        "small": 0.000001,
+        "tiny": 1e-7,
+        "medium": 1.23e2,
+        "neg_exp": -4.5e-8
+      },
+      "canonical_json": "{\"huge\":1e+21,\"medium\":123,\"neg_exp\":-4.5e-8,\"small\":0.000001,\"tiny\":1e-7}",
+      "sha256": "sha256:2f9a3292a9cabe3a28c700d40948443ae3e80b47b28c01042e21d59210ab0b0d"
+    },
+    {
+      "name": "utf16_key_sorting_unicode",
+      "input": {
+        "Ａ": 1,
+        "😀": 2,
+        "豈": 3,
+        "中文": 4,
+        "é": 5,
+        "café": 6,
+        "b": 7,
+        "A": 8,
+        "🚀": 9
+      },
+      "canonical_json": "{\"A\":8,\"b\":7,\"café\":6,\"é\":5,\"中文\":4,\"😀\":2,\"🚀\":9,\"豈\":3,\"Ａ\":1}",
+      "sha256": "sha256:84baa3113ed5544754737f87801e9a3d6dec61dcff87ce168f692ea52ac52566"
+    },
+    {
+      "name": "nested_objects_arrays_and_escapes",
+      "input": {
+        "z": [
+          true,
+          false,
+          null,
+          -0,
+          {
+            "d": "line1\nline2\t\\\"quote\"",
+            "c": 3.14159
+          }
+        ],
+        "a": {
+          "nested_b": [
+            1.0,
+            2.5,
+            3e-7
+          ],
+          "nested_a": "日本語"
+        }
+      },
+      "canonical_json": "{\"a\":{\"nested_a\":\"日本語\",\"nested_b\":[1,2.5,3e-7]},\"z\":[true,false,null,0,{\"c\":3.14159,\"d\":\"line1\\nline2\\t\\\\\\\"quote\\\"\"}]}",
+      "sha256": "sha256:2257dfe6471519f6bccff34a99c4ed2256892faec497b1026b980c4166fe0195"
+    }
+  ]
+}

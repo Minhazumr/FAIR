@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "evt_golden_0003",
+  "seq": 3,
+  "commitment_id": "cmt_textbook_0001",
+  "event_type": "COMMITMENT_COMPLETED",
+  "event_hash": "sha256:133bd4a822a16ecab763087d60afab24fd250abf78f0c5e769b4aedf497c8b1c",
+  "issued_at": "2026-12-09T09:55:00.000Z",
+  "recorder_pub_key": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+  "party_a_receipt": {
+    "receipt_id": "rcpt_00000003_a",
+    "party_id": "simdev_party_a_0001",
+    "role": "party_a",
+    "payload_hash": "sha256:cd0440f486d7be63b62b128c1c0bfb42d0c485204d84dfecda6ee33f4adad996",
+    "signature": "9e296a916f9ca7cfd8820ede7e513c0a14271eeb6a469e223959461bfed72003dae4e1e48f5cf0e50162e562d411393ce3c1846517deb3d17bb6cf73eac3fc03"
+  },
+  "party_b_receipt": {
+    "receipt_id": "rcpt_00000003_b",
+    "party_id": "simdev_party_b_0002",
+    "role": "party_b",
+    "payload_hash": "sha256:a7be4f9b14c4e709157148004fd41f01cf94aa7cdcacd164d240c63ffde9358a",
+    "signature": "81e3f151a1224686ee997f5d7342bcca6bed79c50015440ab09606b41cfdf8fa1a53c343775437080a619920a1e45bb86d7d8dee1b5f46a1a0e8c4b364d4510c"
+  },
+  "merkle_proof": {
+    "batch_id": "batch_20261209_100000Z_0001",
+    "merkle_root": "sha256:1725cd5e31ec19bb0d9f0a855b340a37a761daf2c27c8c09bbb12283fe683779",
+    "leaf_hash": "sha256:ee0b3021150f48f595ad1e027a23d41d2c2def553269a74e664616d523dd245d",
+    "leaf_index": 2,
+    "tree_size": 3,
+    "siblings": [
+      {
+        "position": "right",
+        "hash": "sha256:ee0b3021150f48f595ad1e027a23d41d2c2def553269a74e664616d523dd245d"
+      },
+      {
+        "position": "left",
+        "hash": "sha256:f5d7681e15c34ff159c950a8d3958a1c3484121ceab32826a49fc211e6efff72"
+      }
+    ]
+  },
+  "ots_anchor": {
+    "batch_id": "batch_20261209_100000Z_0001",
+    "merkle_root": "sha256:1725cd5e31ec19bb0d9f0a855b340a37a761daf2c27c8c09bbb12283fe683779",
+    "mode": "mock_calendar",
+    "status": "mock_anchored",
+    "calendar_url": "mock://local-ots-calendar",
+    "ots_proof_base64": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEIFyXNXjHsGbsNnwqFWzQKN6dh2vLCfIwJu7Eig/5oN3nxEChNDvz8G74vQq4f/PoOL88IAIPf4w0u+QyOGhltb2NrOi8vbG9jYWwtb3RzLWNhbGVuZGFy",
+    "bitcoin_block_height": null,
+    "anchored_at": "2026-12-09T10:00:00.000Z"
+  }
+}

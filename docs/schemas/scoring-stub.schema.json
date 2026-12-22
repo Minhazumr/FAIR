@@ -1,0 +1,117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fair.protocol/schemas/scoring-stub.schema.json",
+  "title": "FAIR Empty Scoring Module Interface Contract",
+  "description": "Strictly empty scoring module placeholder contract. Defines input event summary and null-delta stub output. Contains ZERO scoring formulas, decay curves, or pairwise caps.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "input", "output"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "input": {
+      "$ref": "#/definitions/ScoringInput"
+    },
+    "output": {
+      "$ref": "#/definitions/ScoringOutput"
+    }
+  },
+  "definitions": {
+    "ScoringInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "commitment_id",
+        "party_id",
+        "vertical",
+        "terminal_state",
+        "rule_version",
+        "occurred_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "commitment_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+        },
+        "party_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$"
+        },
+        "vertical": {
+          "type": "string",
+          "enum": ["textbook_exchange", "equipment_loan", "tutor_booking"]
+        },
+        "terminal_state": {
+          "type": "string",
+          "enum": [
+            "COMPLETED",
+            "CANCELLED_PRE_ARRIVAL",
+            "EXPIRED",
+            "ABANDONED_EARLY",
+            "PRESENCE_TIMER_EXPIRED",
+            "NO_SHOW_ZONE_A",
+            "NO_SHOW_ZONE_B_SAFETY_TAX"
+          ]
+        },
+        "rule_version": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "ScoringOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "commitment_id",
+        "party_id",
+        "activity_points_delta",
+        "fairness_points_delta",
+        "status",
+        "evaluated_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "commitment_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+        },
+        "party_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$"
+        },
+        "activity_points_delta": {
+          "type": "null",
+          "description": "Always null in unimplemented stub; Activity Points formula out of scope."
+        },
+        "fairness_points_delta": {
+          "type": "null",
+          "description": "Always null in unimplemented stub; Fairness Points formula out of scope."
+        },
+        "status": {
+          "type": "string",
+          "const": "unimplemented_stub"
+        },
+        "evaluated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

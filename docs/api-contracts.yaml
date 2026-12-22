@@ -1,0 +1,1490 @@
+openapi: 3.0.3
+info:
+  title: FAIR Protocol Core REST API
+  version: 1.0.0
+  description: |
+    OpenAPI 3.0.3 contract for the FAIR (Fairness Automated Integrity Register) Phase 1 REST APIs
+    on Node.js v24 (:8080, HTTP/JSON, Ed25519, SHA-256, SQLite).
+    Covers Engine, Resolver, Recorder, Router, and Health endpoints.
+    Explicit exclusions: no scoring formulas (scoring returns unimplemented_stub with null deltas),
+    no OAuth/"Login with FAIR", no AI watcher, no social recovery, no enterprise chains.
+servers:
+  - url: http://localhost:8080
+    description: Local FAIR Node.js v24 API server
+
+tags:
+  - name: Health
+  - name: Engine
+  - name: Resolver
+  - name: Recorder
+  - name: Router
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Service health and subsystem readiness
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                service: fair-core
+                version: 1.0.0
+                timestamp: "2026-12-09T10:00:00Z"
+                subsystems:
+                  sqlite: ok
+                  recorder: ok
+                  ots_mode: mock_calendar
+
+  /api/v1/engine/rules:
+    get:
+      tags: [Engine]
+      summary: List versioned rule configurations
+      operationId: listRules
+      parameters:
+        - name: vertical
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Vertical"
+      responses:
+        "200":
+          description: Array of versioned rule configurations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules]
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RuleConfig"
+    post:
+      tags: [Engine]
+      summary: Register a rule configuration and compute canonical RFC 8785 rule_version hash
+      operationId: createRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleParameters"
+            example:
+              rule_id: rule_textbook_exchange
+              vertical: textbook_exchange
+              rule_version_tag: 1.0.0
+              proximity_threshold_meters: 50
+              zone_a_min_meters: 1000
+              presence_timer_seconds: 300
+              arrival_window_seconds: 900
+      responses:
+        "201":
+          description: Rule registered with computed SHA-256 rule_version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleConfig"
+              example:
+                schema_version: "1.0.0"
+                rule_id: rule_textbook_exchange
+                vertical: textbook_exchange
+                rule_version_tag: 1.0.0
+                proximity_threshold_meters: 50
+                zone_a_min_meters: 1000
+                presence_timer_seconds: 300
+                arrival_window_seconds: 900
+                canonicalization: RFC8785-JCS
+                rule_version: "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b"
+                created_at: "2026-12-09T00:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/engine/rules/{vertical}/{version}:
+    get:
+      tags: [Engine]
+      summary: Get rule configuration by vertical and version (semver tag or sha256 rule_version)
+      operationId: getRuleByVerticalAndVersion
+      parameters:
+        - name: vertical
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Vertical"
+        - name: version
+          in: path
+          required: true
+          description: Semver rule_version_tag (e.g. 1.0.0) or canonical sha256:... rule_version hash
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching rule configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleConfig"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/resolver/commitments:
+    post:
+      tags: [Resolver]
+      summary: Create a commitment with pinned rule_version hash and frozen rule_snapshot
+      operationId: createCommitment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommitmentCreateRequest"
+            example:
+              party_a_id: simdev_party_a_0001
+              party_b_id: simdev_party_b_0002
+              party_a_pub_key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              party_b_pub_key: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              vertical: textbook_exchange
+              rule_id: rule_textbook_exchange
+              rule_version_tag: 1.0.0
+              expected_rule_version: "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b"
+              scheduled_at: "2026-12-09T10:00:00Z"
+              meeting_point_hint:
+                lat: 23.733
+                lon: 90.3929
+                label: Central Library Gate
+      responses:
+        "201":
+          description: Commitment created in CREATED state and logged to Recorder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitmentTransitionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/resolver/commitments/{id}:
+    get:
+      tags: [Resolver]
+      summary: Get current commitment state, pinned rule_version, and frozen rule_snapshot
+      operationId: getCommitment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Canonical commitment record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitmentRecord"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/resolver/commitments/{id}/anchor:
+    post:
+      tags: [Resolver]
+      summary: Drop first-arrival GPS anchor pin (CREATED -> ANCHOR_DROPPED)
+      operationId: dropAnchor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnchorDropRequest"
+            example:
+              party_id: simdev_party_a_0001
+              anchor_pin:
+                lat: 23.733
+                lon: 90.3929
+                timestamp: "2026-12-09T10:02:00Z"
+                accuracy_meters: 6.5
+      responses:
+        "200":
+          description: Anchor dropped; presence timer started, ephemeral_qr_nonce and ble_challenge issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitmentTransitionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/resolver/commitments/{id}/proximity-proof:
+    post:
+      tags: [Resolver]
+      summary: Submit second-arrival BLE+QR or Wi-Fi fallback proximity proof (ANCHOR_DROPPED -> PROXIMITY_VERIFIED)
+      operationId: submitProximityProof
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProximityProof"
+            example:
+              schema_version: "1.0.0"
+              commitment_id: cmt_textbook_0001
+              party_id: simdev_party_b_0002
+              proof_method: ble_qr
+              anchor_pin:
+                lat: 23.733
+                lon: 90.3929
+                timestamp: "2026-12-09T10:02:00Z"
+                accuracy_meters: 6.5
+              verifier_pin:
+                lat: 23.7332
+                lon: 90.393
+                timestamp: "2026-12-09T10:05:30Z"
+                accuracy_meters: 8.0
+              ble_handshake_token: ble_tok_98f1a2b3c4d5e6f70819
+              qr_nonce: qr_9f8a7b6c5d4e3f2a
+              wifi_ip_match: null
+      responses:
+        "200":
+          description: Proximity verified within configured rule_snapshot.proximity_threshold_meters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitmentTransitionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          description: Proximity proof failed deterministic threshold or nonce validation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/resolver/commitments/{id}/resolve:
+    post:
+      tags: [Resolver]
+      summary: Deterministically resolve commitment to terminal outcome (COMPLETED, EXPIRED, ABANDONED_EARLY, PRESENCE_TIMER_EXPIRED, NO_SHOW_ZONE_A, NO_SHOW_ZONE_B_SAFETY_TAX)
+      operationId: resolveCommitment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveRequest"
+            example:
+              actor_id: simdev_party_a_0001
+              resolution_action: complete
+              first_party_present: true
+              evaluated_at: "2026-12-09T10:05:45Z"
+      responses:
+        "200":
+          description: Commitment transitioned to deterministic terminal state and logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitmentTransitionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/resolver/commitments/{id}/cancel:
+    post:
+      tags: [Resolver]
+      summary: Cancel commitment before anchor drop (CREATED -> CANCELLED_PRE_ARRIVAL)
+      operationId: cancelCommitment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+            example:
+              party_id: simdev_party_b_0002
+              reason: schedule_conflict
+              evaluated_at: "2026-12-09T09:50:00Z"
+      responses:
+        "200":
+          description: Commitment cancelled pre-arrival and logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitmentTransitionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/recorder/pubkey:
+    get:
+      tags: [Recorder]
+      summary: Public read-only discovery of the Recorder's pinned Ed25519 public key
+      operationId: getRecorderPubKey
+      responses:
+        "200":
+          description: Recorder public key and signature algorithm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecorderPubKeyResponse"
+              example:
+                recorder_pub_key: "1111111111111111111111111111111111111111111111111111111111111111"
+                algorithm: Ed25519
+                alg_id: ed25519
+
+  /.well-known/fair-recorder.json:
+    get:
+      tags: [Recorder]
+      summary: Well-known public discovery endpoint for the Recorder's pinned Ed25519 public key
+      operationId: getWellKnownRecorderPubKey
+      responses:
+        "200":
+          description: Recorder public key and signature algorithm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecorderPubKeyResponse"
+              example:
+                recorder_pub_key: "1111111111111111111111111111111111111111111111111111111111111111"
+                algorithm: Ed25519
+                alg_id: ed25519
+
+  /api/v1/recorder/events:
+    post:
+      tags: [Recorder]
+      summary: Append behavioral event to hash-chained log and return dual-party Ed25519 receipts
+      operationId: appendRecorderEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecorderEventCreateRequest"
+            example:
+              commitment_id: cmt_textbook_0001
+              event_type: COMMITMENT_CREATED
+              actor_id: simdev_party_a_0001
+              party_a_id: simdev_party_a_0001
+              party_b_id: simdev_party_b_0002
+              party_a_pub_key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              party_b_pub_key: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              rule_version: "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b"
+              payload:
+                from_state: null
+                to_state: CREATED
+                vertical: textbook_exchange
+                vertical_outcome: null
+              occurred_at: "2026-12-09T09:45:00Z"
+      responses:
+        "201":
+          description: Event persisted with monotonic seq and dual-party signed receipts issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event, receipts]
+                properties:
+                  event:
+                    $ref: "#/components/schemas/RecorderEvent"
+                  receipts:
+                    $ref: "#/components/schemas/ReceiptProofBundle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/recorder/events/{event_id}/receipts:
+    get:
+      tags: [Recorder]
+      summary: Retrieve dual-party signed receipts, Merkle inclusion proof, and OTS anchor artifact for an event
+      operationId: getEventReceipts
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Receipt and proof bundle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptProofBundle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/recorder/batches/run:
+    post:
+      tags: [Recorder]
+      summary: Run Merkle batching over unbatched events and anchor root via OpenTimestamps (live/testnet/mock_calendar)
+      operationId: runRecorderBatch
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode:
+                  type: string
+                  enum: [live, testnet, mock_calendar]
+                  default: mock_calendar
+            example:
+              mode: mock_calendar
+      responses:
+        "200":
+          description: Batch completed (or empty_noop if no unbatched events exist)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchSummary"
+
+  /api/v1/recorder/batches/{batch_id}:
+    get:
+      tags: [Recorder]
+      summary: Retrieve Merkle batch metadata and OTS anchor artifact
+      operationId: getRecorderBatch
+      parameters:
+        - name: batch_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Merkle batch details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchSummary"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/recorder/batches/{batch_id}/upgrade:
+    post:
+      tags: [Recorder]
+      summary: Upgrade a pending batch's OpenTimestamps proof via calendar lookup
+      operationId: upgradeRecorderBatch
+      parameters:
+        - name: batch_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        "200":
+          description: Batch metadata with upgraded flag indicating whether Bitcoin attestation was newly recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchUpgradeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/recorder/verify:
+    post:
+      tags: [Recorder]
+      summary: Verify dual-party Ed25519 receipt signatures, Merkle inclusion proof, and OTS anchor envelope
+      operationId: verifyReceiptBundle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptProofBundle"
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptVerificationResponse"
+              example:
+                valid: true
+                party_a_signature_valid: true
+                party_b_signature_valid: true
+                merkle_proof_valid: true
+                ots_anchor_valid: true
+                errors: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/recorder/verify-anchored:
+    post:
+      tags: [Recorder]
+      summary: Verify dual-party Ed25519 receipt signatures, Merkle inclusion proof, and anchored OTS attestation (enforces requireBatched=true and requireAnchored=true)
+      operationId: verifyAnchoredReceiptBundle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptProofBundle"
+      responses:
+        "200":
+          description: Verification result requiring batch inclusion and confirmed OTS anchor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptVerificationResponse"
+              example:
+                valid: true
+                party_a_signature_valid: true
+                party_b_signature_valid: true
+                merkle_proof_valid: true
+                ots_anchor_valid: true
+                errors: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/router/parties/{party_id}/commitments:
+    get:
+      tags: [Router]
+      summary: Route commitment history and unimplemented scoring stub summary for a SIM+device anchor ID (no KYC)
+      operationId: getPartyCommitments
+      parameters:
+        - name: party_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: vertical
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Vertical"
+        - name: state
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CommitmentState"
+      responses:
+        "200":
+          description: Party commitment summary and unimplemented scoring stub notice
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [party_id, total_commitments, commitments, scoring_status]
+                properties:
+                  party_id:
+                    type: string
+                  total_commitments:
+                    type: integer
+                  commitments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CommitmentRecord"
+                  scoring_status:
+                    type: string
+                    enum: [unimplemented_stub]
+
+  /api/v1/router/commitments/{id}/route:
+    get:
+      tags: [Router]
+      summary: Inter-app routing envelope for commitment state, pinned rule_version, event receipts, and scoring stub output
+      operationId: routeCommitment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Routed commitment envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commitment, events, scoring_stub]
+                properties:
+                  commitment:
+                    $ref: "#/components/schemas/CommitmentRecord"
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RecorderEvent"
+                  scoring_stub:
+                    $ref: "#/components/schemas/ScoringOutput"
+                    nullable: true
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  responses:
+    BadRequest:
+      description: Schema or input validation error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Actor not authorized for commitment transition
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Invalid FSM state transition or rule_version mismatch
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    Vertical:
+      type: string
+      enum: [textbook_exchange, equipment_loan, tutor_booking]
+
+    CommitmentState:
+      type: string
+      enum:
+        - CREATED
+        - ANCHOR_DROPPED
+        - PROXIMITY_VERIFIED
+        - COMPLETED
+        - CANCELLED_PRE_ARRIVAL
+        - EXPIRED
+        - ABANDONED_EARLY
+        - PRESENCE_TIMER_EXPIRED
+        - NO_SHOW_ZONE_A
+        - NO_SHOW_ZONE_B_SAFETY_TAX
+
+    RecorderEventType:
+      type: string
+      enum:
+        - COMMITMENT_CREATED
+        - ANCHOR_DROPPED
+        - PROXIMITY_VERIFIED
+        - COMMITMENT_COMPLETED
+        - COMMITMENT_CANCELLED_PRE_ARRIVAL
+        - COMMITMENT_EXPIRED
+        - ABANDONED_EARLY
+        - PRESENCE_TIMER_EXPIRED
+        - NO_SHOW_ZONE_A
+        - NO_SHOW_ZONE_B_SAFETY_TAX
+
+    HealthResponse:
+      type: object
+      required: [status, service, version, timestamp, subsystems]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        service:
+          type: string
+        version:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        subsystems:
+          type: object
+          properties:
+            sqlite:
+              type: string
+            recorder:
+              type: string
+            ots_mode:
+              type: string
+
+    ErrorResponse:
+      type: object
+      required: [error_code, message]
+      properties:
+        error_code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+    GeoPin:
+      type: object
+      required: [lat, lon, timestamp]
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        timestamp:
+          type: string
+          format: date-time
+        accuracy_meters:
+          type: number
+          minimum: 0
+          maximum: 10000
+
+    RuleParameters:
+      type: object
+      required:
+        - rule_id
+        - vertical
+        - rule_version_tag
+        - proximity_threshold_meters
+        - zone_a_min_meters
+        - presence_timer_seconds
+        - arrival_window_seconds
+      properties:
+        rule_id:
+          type: string
+        vertical:
+          $ref: "#/components/schemas/Vertical"
+        rule_version_tag:
+          type: string
+        proximity_threshold_meters:
+          type: integer
+          minimum: 1
+        zone_a_min_meters:
+          type: integer
+          minimum: 2
+        presence_timer_seconds:
+          type: integer
+          minimum: 30
+        arrival_window_seconds:
+          type: integer
+          minimum: 60
+        vertical_params:
+          type: object
+          additionalProperties: true
+
+    RuleConfig:
+      type: object
+      required:
+        - schema_version
+        - rule_id
+        - vertical
+        - rule_version_tag
+        - proximity_threshold_meters
+        - zone_a_min_meters
+        - presence_timer_seconds
+        - arrival_window_seconds
+        - canonicalization
+        - rule_version
+        - created_at
+      properties:
+        schema_version:
+          type: string
+          enum: ["1.0.0"]
+        rule_id:
+          type: string
+        vertical:
+          $ref: "#/components/schemas/Vertical"
+        rule_version_tag:
+          type: string
+        proximity_threshold_meters:
+          type: integer
+        zone_a_min_meters:
+          type: integer
+        presence_timer_seconds:
+          type: integer
+        arrival_window_seconds:
+          type: integer
+        vertical_params:
+          type: object
+          additionalProperties: true
+        canonicalization:
+          type: string
+          enum: [RFC8785-JCS]
+        rule_version:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CommitmentCreateRequest:
+      type: object
+      required:
+        - party_a_id
+        - party_b_id
+        - party_a_pub_key
+        - party_b_pub_key
+        - vertical
+        - rule_id
+        - rule_version_tag
+        - scheduled_at
+      properties:
+        commitment_id:
+          type: string
+        party_a_id:
+          type: string
+        party_b_id:
+          type: string
+        party_a_pub_key:
+          type: string
+        party_b_pub_key:
+          type: string
+        vertical:
+          $ref: "#/components/schemas/Vertical"
+        rule_id:
+          type: string
+        rule_version_tag:
+          type: string
+        expected_rule_version:
+          type: string
+        scheduled_at:
+          type: string
+          format: date-time
+        meeting_point_hint:
+          type: object
+          required: [lat, lon]
+          properties:
+            lat:
+              type: number
+            lon:
+              type: number
+            label:
+              type: string
+        metadata:
+          type: object
+          additionalProperties: true
+
+    CommitmentRecord:
+      type: object
+      required:
+        - schema_version
+        - commitment_id
+        - party_a_id
+        - party_b_id
+        - party_a_pub_key
+        - party_b_pub_key
+        - vertical
+        - rule_id
+        - rule_version_tag
+        - rule_version
+        - rule_snapshot
+        - state
+        - vertical_outcome
+        - first_arrival_party_id
+        - anchor_pin
+        - ephemeral_qr_nonce
+        - scheduled_at
+        - expires_at
+        - anchor_dropped_at
+        - presence_deadline_at
+        - proximity_verified_at
+        - resolved_at
+        - created_at
+        - updated_at
+      properties:
+        schema_version:
+          type: string
+          enum: ["1.0.0"]
+        commitment_id:
+          type: string
+        party_a_id:
+          type: string
+        party_b_id:
+          type: string
+        party_a_pub_key:
+          type: string
+        party_b_pub_key:
+          type: string
+        vertical:
+          $ref: "#/components/schemas/Vertical"
+        rule_id:
+          type: string
+        rule_version_tag:
+          type: string
+        rule_version:
+          type: string
+        rule_snapshot:
+          $ref: "#/components/schemas/RuleParameters"
+        state:
+          $ref: "#/components/schemas/CommitmentState"
+        vertical_outcome:
+          type: string
+          nullable: true
+          enum: [TEXTBOOK_EXCHANGED, EQUIPMENT_LOAN_FULFILLED, TUTOR_SESSION_COMPLETED, null]
+        meeting_point_hint:
+          type: object
+          nullable: true
+          properties:
+            lat:
+              type: number
+            lon:
+              type: number
+            label:
+              type: string
+        first_arrival_party_id:
+          type: string
+          nullable: true
+        anchor_pin:
+          allOf:
+            - $ref: "#/components/schemas/GeoPin"
+          nullable: true
+        ephemeral_qr_nonce:
+          type: string
+          nullable: true
+        scheduled_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        anchor_dropped_at:
+          type: string
+          format: date-time
+          nullable: true
+        presence_deadline_at:
+          type: string
+          format: date-time
+          nullable: true
+        proximity_verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AnchorDropRequest:
+      type: object
+      required: [party_id, anchor_pin]
+      properties:
+        party_id:
+          type: string
+        anchor_pin:
+          $ref: "#/components/schemas/GeoPin"
+        evaluated_at:
+          type: string
+          format: date-time
+
+    ProximityProof:
+      type: object
+      required:
+        - schema_version
+        - commitment_id
+        - party_id
+        - proof_method
+        - anchor_pin
+        - verifier_pin
+        - qr_nonce
+      properties:
+        schema_version:
+          type: string
+          enum: ["1.0.0"]
+        commitment_id:
+          type: string
+        party_id:
+          type: string
+        proof_method:
+          type: string
+          enum: [ble_qr, wifi_fallback]
+        anchor_pin:
+          $ref: "#/components/schemas/GeoPin"
+        verifier_pin:
+          $ref: "#/components/schemas/GeoPin"
+        ble_handshake_token:
+          type: string
+          nullable: true
+        qr_nonce:
+          type: string
+        wifi_ip_match:
+          type: object
+          nullable: true
+          required: [party_a_ip, party_b_ip]
+          properties:
+            party_a_ip:
+              type: string
+            party_b_ip:
+              type: string
+            subnet_cidr:
+              type: string
+        evaluated_at:
+          type: string
+          format: date-time
+
+    ResolveRequest:
+      type: object
+      required: [actor_id]
+      properties:
+        actor_id:
+          type: string
+        resolution_action:
+          type: string
+          enum: [complete, abandon_early, check_timeout]
+          default: check_timeout
+        first_party_present:
+          type: boolean
+          default: true
+        first_party_pin:
+          allOf:
+            - $ref: "#/components/schemas/GeoPin"
+          nullable: true
+        second_party_pin:
+          allOf:
+            - $ref: "#/components/schemas/GeoPin"
+          nullable: true
+        evaluated_at:
+          type: string
+          format: date-time
+
+    CancelRequest:
+      type: object
+      required: [party_id]
+      properties:
+        party_id:
+          type: string
+        reason:
+          type: string
+        evaluated_at:
+          type: string
+          format: date-time
+
+    CommitmentTransitionResponse:
+      type: object
+      required: [commitment, event, receipts]
+      properties:
+        commitment:
+          $ref: "#/components/schemas/CommitmentRecord"
+        event:
+          $ref: "#/components/schemas/RecorderEvent"
+        receipts:
+          $ref: "#/components/schemas/ReceiptProofBundle"
+        scoring_stub:
+          $ref: "#/components/schemas/ScoringOutput"
+          nullable: true
+        ble_challenge:
+          type: string
+          description: Ephemeral HMAC-SHA256 BLE challenge token issued on anchor drop (POST /api/v1/resolver/commitments/{id}/anchor)
+
+    RecorderEventCreateRequest:
+      type: object
+      required:
+        - commitment_id
+        - event_type
+        - actor_id
+        - party_a_id
+        - party_b_id
+        - party_a_pub_key
+        - party_b_pub_key
+        - rule_version
+        - payload
+        - occurred_at
+      properties:
+        event_id:
+          type: string
+        commitment_id:
+          type: string
+        event_type:
+          $ref: "#/components/schemas/RecorderEventType"
+        actor_id:
+          type: string
+        party_a_id:
+          type: string
+        party_b_id:
+          type: string
+        party_a_pub_key:
+          type: string
+        party_b_pub_key:
+          type: string
+        rule_version:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        occurred_at:
+          type: string
+          format: date-time
+
+    RecorderEvent:
+      type: object
+      required:
+        - schema_version
+        - event_id
+        - seq
+        - commitment_id
+        - event_type
+        - actor_id
+        - party_a_id
+        - party_b_id
+        - rule_version
+        - payload
+        - occurred_at
+        - prev_hash
+        - event_hash
+      properties:
+        schema_version:
+          type: string
+          enum: ["1.0.0"]
+        event_id:
+          type: string
+        seq:
+          type: integer
+        commitment_id:
+          type: string
+        event_type:
+          $ref: "#/components/schemas/RecorderEventType"
+        actor_id:
+          type: string
+        party_a_id:
+          type: string
+        party_b_id:
+          type: string
+        rule_version:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        occurred_at:
+          type: string
+          format: date-time
+        prev_hash:
+          type: string
+        event_hash:
+          type: string
+
+    PartySignedReceipt:
+      type: object
+      required: [receipt_id, party_id, role, payload_hash, signature]
+      properties:
+        receipt_id:
+          type: string
+        party_id:
+          type: string
+        role:
+          type: string
+          enum: [party_a, party_b]
+        alg_id:
+          type: string
+          enum: [ed25519]
+          default: ed25519
+          description: Optional signature algorithm identifier (defaults to 'ed25519' when omitted on legacy receipts).
+        payload_hash:
+          type: string
+        signature:
+          type: string
+
+    MerkleInclusionProof:
+      type: object
+      required: [batch_id, merkle_root, leaf_hash, leaf_index, tree_size, siblings]
+      properties:
+        batch_id:
+          type: string
+        merkle_root:
+          type: string
+        leaf_hash:
+          type: string
+        leaf_index:
+          type: integer
+        tree_size:
+          type: integer
+        siblings:
+          type: array
+          items:
+            type: object
+            required: [position, hash]
+            properties:
+              position:
+                type: string
+                enum: [left, right]
+              hash:
+                type: string
+
+    OtsAnchorArtifact:
+      type: object
+      required:
+        - batch_id
+        - merkle_root
+        - mode
+        - status
+        - calendar_url
+        - ots_proof_base64
+        - bitcoin_block_height
+        - anchored_at
+      properties:
+        batch_id:
+          type: string
+        merkle_root:
+          type: string
+        mode:
+          type: string
+          enum: [live, testnet, mock_calendar]
+        status:
+          type: string
+          enum: [pending, anchored, mock_anchored]
+        calendar_url:
+          type: string
+        ots_proof_base64:
+          type: string
+        bitcoin_block_height:
+          type: integer
+          nullable: true
+        anchored_at:
+          type: string
+          format: date-time
+
+    ReceiptProofBundle:
+      type: object
+      required:
+        - schema_version
+        - event_id
+        - seq
+        - commitment_id
+        - event_type
+        - event_hash
+        - issued_at
+        - recorder_pub_key
+        - party_a_receipt
+        - party_b_receipt
+        - merkle_proof
+        - ots_anchor
+      properties:
+        schema_version:
+          type: string
+          enum: ["1.0.0"]
+        event_id:
+          type: string
+        seq:
+          type: integer
+        commitment_id:
+          type: string
+        event_type:
+          $ref: "#/components/schemas/RecorderEventType"
+        event_hash:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        recorder_pub_key:
+          type: string
+        party_a_receipt:
+          $ref: "#/components/schemas/PartySignedReceipt"
+        party_b_receipt:
+          $ref: "#/components/schemas/PartySignedReceipt"
+        merkle_proof:
+          allOf:
+            - $ref: "#/components/schemas/MerkleInclusionProof"
+          nullable: true
+        ots_anchor:
+          allOf:
+            - $ref: "#/components/schemas/OtsAnchorArtifact"
+          nullable: true
+
+    BatchRootSignature:
+      type: object
+      required: [alg_id, ed25519_sig, mldsa_sig]
+      properties:
+        alg_id:
+          type: string
+          enum: [hybrid:ed25519+ml-dsa-65]
+        crypto_version:
+          type: string
+        ed25519_sig:
+          type: string
+        mldsa_sig:
+          type: string
+        recorder_mldsa_pub_key_b64:
+          type: string
+          nullable: true
+
+    BatchSummary:
+      type: object
+      required: [batch_id, status, event_count, start_seq, end_seq, merkle_root, ots_anchor, created_at]
+      properties:
+        batch_id:
+          type: string
+        status:
+          type: string
+          enum: [batched, empty_noop, reanchored]
+        event_count:
+          type: integer
+        start_seq:
+          type: integer
+          nullable: true
+        end_seq:
+          type: integer
+          nullable: true
+        merkle_root:
+          type: string
+          nullable: true
+        ots_anchor:
+          allOf:
+            - $ref: "#/components/schemas/OtsAnchorArtifact"
+          nullable: true
+        root_signature:
+          allOf:
+            - $ref: "#/components/schemas/BatchRootSignature"
+          nullable: true
+        reanchor_parent_batch_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    BatchUpgradeResponse:
+      allOf:
+        - $ref: "#/components/schemas/BatchSummary"
+        - type: object
+          required: [upgraded]
+          properties:
+            upgraded:
+              type: boolean
+
+    RecorderPubKeyResponse:
+      type: object
+      required: [recorder_pub_key, algorithm]
+      properties:
+        recorder_pub_key:
+          type: string
+          nullable: true
+        algorithm:
+          type: string
+          enum: [Ed25519]
+        alg_id:
+          type: string
+          enum: [ed25519]
+          default: ed25519
+        pq_pub_key:
+          type: string
+          nullable: true
+        pq_algorithm:
+          type: string
+          enum: [ML-DSA-65]
+        pq_alg_id:
+          type: string
+          enum: [ml-dsa-65]
+
+    ReceiptVerificationResponse:
+      type: object
+      required:
+        - valid
+        - party_a_signature_valid
+        - party_b_signature_valid
+        - merkle_proof_valid
+        - ots_anchor_valid
+      properties:
+        valid:
+          type: boolean
+        party_a_signature_valid:
+          type: boolean
+        party_b_signature_valid:
+          type: boolean
+        merkle_proof_valid:
+          type: boolean
+          nullable: true
+        ots_anchor_valid:
+          type: boolean
+          nullable: true
+        errors:
+          type: array
+          items:
+            type: string
+
+    ScoringOutput:
+      type: object
+      required:
+        - schema_version
+        - commitment_id
+        - party_id
+        - activity_points_delta
+        - fairness_points_delta
+        - status
+        - evaluated_at
+      properties:
+        schema_version:
+          type: string
+          enum: ["1.0.0"]
+        commitment_id:
+          type: string
+        party_id:
+          type: string
+        activity_points_delta:
+          type: number
+          nullable: true
+        fairness_points_delta:
+          type: number
+          nullable: true
+        status:
+          type: string
+          enum: [unimplemented_stub]
+        evaluated_at:
+          type: string
+          format: date-time

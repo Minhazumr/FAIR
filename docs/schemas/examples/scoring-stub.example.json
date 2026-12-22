@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "input": {
+    "schema_version": "1.0.0",
+    "commitment_id": "cmt_textbook_0001",
+    "party_id": "simdev_party_a_0001",
+    "vertical": "textbook_exchange",
+    "terminal_state": "COMPLETED",
+    "rule_version": "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b",
+    "occurred_at": "2026-12-09T10:05:45Z"
+  },
+  "output": {
+    "schema_version": "1.0.0",
+    "commitment_id": "cmt_textbook_0001",
+    "party_id": "simdev_party_a_0001",
+    "activity_points_delta": null,
+    "fairness_points_delta": null,
+    "status": "unimplemented_stub",
+    "evaluated_at": "2026-12-09T10:05:45Z"
+  }
+}

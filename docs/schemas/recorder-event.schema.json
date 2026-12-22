@@ -1,0 +1,180 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fair.protocol/schemas/recorder-event.schema.json",
+  "title": "FAIR Recorder Behavioral Event Log Entry",
+  "description": "Append-only behavioral event and outcome log entry stored in the Recorder with monotonic sequence numbering and SHA-256 hash chaining.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "seq",
+    "commitment_id",
+    "event_type",
+    "actor_id",
+    "party_a_id",
+    "party_b_id",
+    "rule_version",
+    "payload",
+    "occurred_at",
+    "prev_hash",
+    "event_hash"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Strictly monotonic 1-based sequence number across the Recorder log."
+    },
+    "commitment_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "COMMITMENT_CREATED",
+        "ANCHOR_DROPPED",
+        "PROXIMITY_VERIFIED",
+        "COMMITMENT_COMPLETED",
+        "COMMITMENT_CANCELLED_PRE_ARRIVAL",
+        "COMMITMENT_EXPIRED",
+        "ABANDONED_EARLY",
+        "PRESENCE_TIMER_EXPIRED",
+        "NO_SHOW_ZONE_A",
+        "NO_SHOW_ZONE_B_SAFETY_TAX"
+      ]
+    },
+    "actor_id": {
+      "type": "string",
+      "pattern": "^([a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}|system:resolver)$"
+    },
+    "party_a_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$"
+    },
+    "party_b_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$"
+    },
+    "rule_version": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Structured transition metadata (from_state, to_state, distance_meters, vertical_outcome, proof_method, etc.).",
+      "required": ["to_state"],
+      "properties": {
+        "from_state": { "type": ["string", "null"] },
+        "to_state": { "type": "string" },
+        "vertical": { "type": "string", "enum": ["textbook_exchange", "equipment_loan", "tutor_booking"] },
+        "vertical_outcome": { "type": ["string", "null"] },
+        "distance_meters": { "type": ["number", "null"], "minimum": 0 },
+        "proof_method": { "type": ["string", "null"], "enum": ["ble_qr", "wifi_fallback", null] },
+        "reason": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "event_hash of seq - 1, or 'sha256:' + 64 zeros for seq == 1."
+    },
+    "event_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "SHA-256 of RFC 8785 canonical JSON of { actor_id, commitment_id, event_id, event_type, occurred_at, party_a_id, party_b_id, payload, prev_hash, rule_version, seq }."
+    }
+  },
+  "definitions": {
+    "RecorderEventCreateRequest": {
+      "title": "Recorder Event Append Request",
+      "description": "Payload submitted to POST /api/v1/recorder/events; Recorder assigns monotonic seq, prev_hash, and event_hash atomically.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commitment_id",
+        "event_type",
+        "actor_id",
+        "party_a_id",
+        "party_b_id",
+        "party_a_pub_key",
+        "party_b_pub_key",
+        "rule_version",
+        "payload",
+        "occurred_at"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+        },
+        "commitment_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+        },
+        "event_type": {
+          "type": "string",
+          "enum": [
+            "COMMITMENT_CREATED",
+            "ANCHOR_DROPPED",
+            "PROXIMITY_VERIFIED",
+            "COMMITMENT_COMPLETED",
+            "COMMITMENT_CANCELLED_PRE_ARRIVAL",
+            "COMMITMENT_EXPIRED",
+            "ABANDONED_EARLY",
+            "PRESENCE_TIMER_EXPIRED",
+            "NO_SHOW_ZONE_A",
+            "NO_SHOW_ZONE_B_SAFETY_TAX"
+          ]
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^([a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}|system:resolver)$"
+        },
+        "party_a_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$"
+        },
+        "party_b_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$"
+        },
+        "party_a_pub_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "party_b_pub_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "rule_version": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "payload": {
+          "type": "object",
+          "required": ["to_state"],
+          "additionalProperties": true
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

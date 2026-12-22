@@ -1,0 +1,225 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fair.protocol/schemas/receipt-proof.schema.json",
+  "title": "FAIR Dual-Party Signed Receipt and Proof Envelope",
+  "description": "Synchronous dual-party Ed25519 signed receipt returned at event log time, with optional Merkle inclusion proof and OpenTimestamps (OTS) anchor artifact populated upon batching.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "seq",
+    "commitment_id",
+    "event_type",
+    "event_hash",
+    "issued_at",
+    "recorder_pub_key",
+    "party_a_receipt",
+    "party_b_receipt",
+    "merkle_proof",
+    "ots_anchor"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "commitment_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "COMMITMENT_CREATED",
+        "ANCHOR_DROPPED",
+        "PROXIMITY_VERIFIED",
+        "COMMITMENT_COMPLETED",
+        "COMMITMENT_CANCELLED_PRE_ARRIVAL",
+        "COMMITMENT_EXPIRED",
+        "ABANDONED_EARLY",
+        "PRESENCE_TIMER_EXPIRED",
+        "NO_SHOW_ZONE_A",
+        "NO_SHOW_ZONE_B_SAFETY_TAX"
+      ]
+    },
+    "event_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "recorder_pub_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Recorder 32-byte Ed25519 public key in lowercase hex."
+    },
+    "party_a_receipt": {
+      "$ref": "#/definitions/PartySignedReceipt"
+    },
+    "party_b_receipt": {
+      "$ref": "#/definitions/PartySignedReceipt"
+    },
+    "merkle_proof": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/definitions/MerkleInclusionProof" }
+      ]
+    },
+    "ots_anchor": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/definitions/OtsAnchorArtifact" }
+      ]
+    }
+  },
+  "definitions": {
+    "PartySignedReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receipt_id",
+        "party_id",
+        "role",
+        "payload_hash",
+        "signature"
+      ],
+      "properties": {
+        "receipt_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+        },
+        "party_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]{7,127}$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["party_a", "party_b"]
+        },
+        "alg_id": {
+          "type": "string",
+          "enum": ["ed25519"],
+          "default": "ed25519",
+          "description": "Signature algorithm identifier for crypto-agility; defaults to 'ed25519' when omitted on legacy receipts."
+        },
+        "payload_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "SHA-256 of canonical UTF-8 JSON of { commitment_id, event_hash, event_id, event_type, issued_at, party_id, receipt_id, role, seq }."
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$",
+          "description": "Ed25519 signature (64 bytes, lowercase hex) by Recorder private key over the exact UTF-8 bytes of the canonical receipt payload JSON."
+        }
+      }
+    },
+    "MerkleInclusionProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "batch_id",
+        "merkle_root",
+        "leaf_hash",
+        "leaf_index",
+        "tree_size",
+        "siblings"
+      ],
+      "properties": {
+        "batch_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+        },
+        "merkle_root": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "leaf_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "Domain-separated leaf hash: 'sha256:' + hex(sha256(0x00 || raw_event_hash_bytes))."
+        },
+        "leaf_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tree_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "siblings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["position", "hash"],
+            "properties": {
+              "position": { "type": "string", "enum": ["left", "right"] },
+              "hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+            }
+          }
+        }
+      }
+    },
+    "OtsAnchorArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "batch_id",
+        "merkle_root",
+        "mode",
+        "status",
+        "calendar_url",
+        "ots_proof_base64",
+        "bitcoin_block_height",
+        "anchored_at"
+      ],
+      "properties": {
+        "batch_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$"
+        },
+        "merkle_root": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["live", "testnet", "mock_calendar"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "anchored", "mock_anchored"]
+        },
+        "calendar_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ots_proof_base64": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Base64-encoded .ots binary proof (or deterministic mock OTS envelope in mock_calendar mode)."
+        },
+        "bitcoin_block_height": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "anchored_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

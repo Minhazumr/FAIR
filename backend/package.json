@@ -1,0 +1,14 @@
+{
+  "name": "fair-backend",
+  "version": "1.0.0",
+  "description": "FAIR Protocol Core REST API (Engine, Resolver, Router, Recorder Adapter, Empty Scoring Stub)",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/**/*.test.js"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

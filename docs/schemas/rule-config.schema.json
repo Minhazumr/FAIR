@@ -1,0 +1,143 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fair.protocol/schemas/rule-config.schema.json",
+  "title": "FAIR Engine Rule Configuration",
+  "description": "Versioned Engine rule configuration for Phase 1 verticals. Canonical rule_version is computed as 'sha256:' + lowercase hex SHA-256 over the RFC 8785 (JCS) / sorted-key UTF-8 JSON serialization (no insignificant whitespace) of the RuleParameters object.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "rule_id",
+    "vertical",
+    "rule_version_tag",
+    "proximity_threshold_meters",
+    "zone_a_min_meters",
+    "presence_timer_seconds",
+    "arrival_window_seconds",
+    "canonicalization",
+    "rule_version",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]{2,63}$",
+      "description": "Stable logical identifier for the rule family (e.g. rule_textbook_exchange)."
+    },
+    "vertical": {
+      "type": "string",
+      "enum": ["textbook_exchange", "equipment_loan", "tutor_booking"]
+    },
+    "rule_version_tag": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Human-readable semver tag (e.g. 1.0.0)."
+    },
+    "proximity_threshold_meters": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5000,
+      "description": "Configurable maximum Haversine distance in meters for verified arrival (default 50m; never hardcoded)."
+    },
+    "zone_a_min_meters": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 100000,
+      "description": "Configurable minimum distance in meters for Zone A classification; distances in (proximity_threshold_meters, zone_a_min_meters] classify as Zone B. Must be > proximity_threshold_meters."
+    },
+    "presence_timer_seconds": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 86400,
+      "description": "Minimum anti-lazy presence duration in seconds that the first arrival must remain at the anchor."
+    },
+    "arrival_window_seconds": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 86400,
+      "description": "Grace window in seconds after scheduled_at before an unanchored commitment expires."
+    },
+    "vertical_params": {
+      "type": "object",
+      "description": "Optional vertical-specific non-scoring parameters included in canonical hash if present.",
+      "additionalProperties": {
+        "type": ["string", "integer", "boolean"]
+      }
+    },
+    "canonicalization": {
+      "type": "string",
+      "const": "RFC8785-JCS",
+      "description": "Canonical JSON serialization: RFC 8785 JCS (recursive lexicographically sorted keys, UTF-8, no whitespace)."
+    },
+    "rule_version": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "SHA-256 digest of RFC 8785 canonical JSON of RuleParameters: 'sha256:' + 64 lowercase hex characters."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "definitions": {
+    "RuleParameters": {
+      "title": "Canonical Rule Parameters (Hashed Subset)",
+      "description": "Exact subset of fields serialized via RFC 8785 JCS and hashed with SHA-256 to derive rule_version. Excludes schema_version, canonicalization, rule_version, and created_at.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "vertical",
+        "rule_version_tag",
+        "proximity_threshold_meters",
+        "zone_a_min_meters",
+        "presence_timer_seconds",
+        "arrival_window_seconds"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]{2,63}$"
+        },
+        "vertical": {
+          "type": "string",
+          "enum": ["textbook_exchange", "equipment_loan", "tutor_booking"]
+        },
+        "rule_version_tag": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "proximity_threshold_meters": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "zone_a_min_meters": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100000
+        },
+        "presence_timer_seconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 86400
+        },
+        "arrival_window_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "vertical_params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "integer", "boolean"]
+          }
+        }
+      }
+    }
+  }
+}

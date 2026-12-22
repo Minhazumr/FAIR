@@ -1,0 +1,47 @@
+{
+  "description": "Golden test vectors for RFC 8785 (JCS) canonicalization and SHA-256 rule_version pinning across Node.js v24 and Python.",
+  "vectors": [
+    {
+      "vertical": "textbook_exchange",
+      "rule_parameters": {
+        "rule_id": "rule_textbook_exchange",
+        "vertical": "textbook_exchange",
+        "rule_version_tag": "1.0.0",
+        "proximity_threshold_meters": 50,
+        "zone_a_min_meters": 1000,
+        "presence_timer_seconds": 300,
+        "arrival_window_seconds": 900
+      },
+      "canonical_json": "{\"arrival_window_seconds\":900,\"presence_timer_seconds\":300,\"proximity_threshold_meters\":50,\"rule_id\":\"rule_textbook_exchange\",\"rule_version_tag\":\"1.0.0\",\"vertical\":\"textbook_exchange\",\"zone_a_min_meters\":1000}",
+      "rule_version": "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b"
+    },
+    {
+      "vertical": "equipment_loan",
+      "rule_parameters": {
+        "rule_id": "rule_equipment_loan",
+        "vertical": "equipment_loan",
+        "rule_version_tag": "1.0.0",
+        "proximity_threshold_meters": 50,
+        "zone_a_min_meters": 1000,
+        "presence_timer_seconds": 300,
+        "arrival_window_seconds": 900
+      },
+      "canonical_json": "{\"arrival_window_seconds\":900,\"presence_timer_seconds\":300,\"proximity_threshold_meters\":50,\"rule_id\":\"rule_equipment_loan\",\"rule_version_tag\":\"1.0.0\",\"vertical\":\"equipment_loan\",\"zone_a_min_meters\":1000}",
+      "rule_version": "sha256:dfc114f3b84fe8426ad3018918fcc1278fa73cec5bfd308556b7e185f19aa32d"
+    },
+    {
+      "vertical": "tutor_booking",
+      "rule_parameters": {
+        "rule_id": "rule_tutor_booking",
+        "vertical": "tutor_booking",
+        "rule_version_tag": "1.0.0",
+        "proximity_threshold_meters": 50,
+        "zone_a_min_meters": 1000,
+        "presence_timer_seconds": 600,
+        "arrival_window_seconds": 600
+      },
+      "canonical_json": "{\"arrival_window_seconds\":600,\"presence_timer_seconds\":600,\"proximity_threshold_meters\":50,\"rule_id\":\"rule_tutor_booking\",\"rule_version_tag\":\"1.0.0\",\"vertical\":\"tutor_booking\",\"zone_a_min_meters\":1000}",
+      "rule_version": "sha256:0c24818c31081156bc598dd3fa0fbeedd317be34002de36dd561df788e76874e"
+    }
+  ]
+}

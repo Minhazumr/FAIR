@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "rule_id": "rule_textbook_exchange",
+  "vertical": "textbook_exchange",
+  "rule_version_tag": "1.0.0",
+  "proximity_threshold_meters": 50,
+  "zone_a_min_meters": 1000,
+  "presence_timer_seconds": 300,
+  "arrival_window_seconds": 900,
+  "canonicalization": "RFC8785-JCS",
+  "rule_version": "sha256:d7e697f22e1a8b2a83a68474d6f862fbf12369717c3bbccd2a5ef3212d6cb64b",
+  "created_at": "2026-12-09T00:00:00Z"
+}
