@@ -10,7 +10,7 @@ A decentralized behavioral reliability and commitment-tracking protocol —
 trust infrastructure for people and agents who don't know each other yet.
 
 [![Status](https://img.shields.io/badge/status-public%20development-blue)](#status)
-[![Open source](https://img.shields.io/badge/open%20source-planned-green)](#license)
+[![Open source](https://img.shields.io/badge/open%20source-public-green)](#license)
 [![Dependencies](https://img.shields.io/badge/external%20dependencies-zero-brightgreen)](#principles)
 [![Runtime](https://img.shields.io/badge/Node.js-%E2%89%A524-339933?logo=node.js&logoColor=white)](#quick-start)
 
@@ -143,10 +143,10 @@ of them should say so explicitly.
 
 ## License
 
-FAIR is **planned to be open source** — low-cost trust infrastructure for
-the globe, free for anyone to run and build on. The license has not been
-chosen yet and will be added to this repository; until then, all rights
-are reserved by the architect.
+FAIR is **open source** and developed in public — low-cost trust
+infrastructure for the globe, free for anyone to run and build on.
+The license is **pending**: it has not been chosen yet and will be
+added to this repository.
 
 ---
 
