@@ -1,10 +1,9 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
+const fs = require('node:fs'); const path = require('node:path');
 const { openDatabase } = require('./common/db');
-const { createAuthenticator } = require('./common/auth');
+const { createAuthenticator, assertBoundParty, assertBoundCommitment, assertBoundReceiptBundle, assertPartyScopedOnly } = require('./common/auth');
 const { createRateLimiter } = require('./common/rate-limiter');
 const {
   AppError,
@@ -26,10 +25,11 @@ const { RouterService } = require('./router');
 const { assertRecorderClient } = require('./recorder-adapter/interface');
 const { LiveRecorderClient } = require('./recorder-adapter/live-recorder-client');
 const { MockRecorderClient } = require('./recorder-adapter/mock-recorder-client');
+const { writeFileAtomicSync } = require('../../recorder/src/atomic-write');
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
 
-const LEGAL_FSM_TRANSITIONS = Object.freeze({
+const LEGAL_FSM_TRANSITIONS = Object.freeze({ // recorder-event FSM mirror
   CREATED: Object.freeze({
     ANCHOR_DROPPED: 'ANCHOR_DROPPED',
     COMMITMENT_CANCELLED_PRE_ARRIVAL: 'CANCELLED_PRE_ARRIVAL',
@@ -121,10 +121,9 @@ function loadOrCreateBleChallengeSecret(dbPath, explicitSecret) {
     }
   }
   const generated = crypto.randomBytes(32);
-  fs.mkdirSync(path.dirname(secretPath), { recursive: true });
-  const tmpPath = `${secretPath}.tmp.${process.pid}`;
-  fs.writeFileSync(tmpPath, generated.toString('hex') + '\n', { mode: 0o600 });
-  fs.renameSync(tmpPath, secretPath);
+  // Unique tmp name (pid + random nonce) + fsync via the shared helper;
+  // the old pid-only tmp name was predictable (joint fix order (c)).
+  writeFileAtomicSync(secretPath, generated.toString('hex') + '\n', { mode: 0o600 });
   return generated;
 }
 
@@ -325,7 +324,7 @@ function createApp(options = {}) {
           return;
         }
         if (method === 'POST') {
-          auth.authorize(req, ['admin', 'service'], 'engine:write');
+          assertPartyScopedOnly(auth.authorize(req, ['admin', 'service'], 'engine:write'), 'engine rules');
           const body = await readJsonBody(req);
           const created = engine.createRule(body);
           sendJson(res, 201, created);
@@ -344,20 +343,20 @@ function createApp(options = {}) {
       // Auth key lifecycle routes (admin-only, hashed-at-rest management)
       if (pathname === '/api/v1/auth/keys') {
         if (method === 'GET') {
-          auth.authorize(req, ['admin'], 'auth:keys:read');
-          sendJson(res, 200, { keys: auth.listKeys() });
+          assertPartyScopedOnly(auth.authorize(req, ['admin'], 'auth:keys:read'), 'auth keys');
+          sendJson(res, 200, { keys: auth.listKeys(), audit_events: auth.listAuditEvents() });
           return;
         }
         if (method === 'POST') {
-          auth.authorize(req, ['admin'], 'auth:keys:write');
+          const actor = assertPartyScopedOnly(auth.authorize(req, ['admin'], 'auth:keys:write'), 'auth keys');
           const body = await readJsonBody(req);
           assertPlainObject(body, 'ApiKeyCreateRequest');
           assertNoUnknownKeys(
             body,
-            new Set(['role', 'scopes', 'label', 'key', 'key_id']),
+            new Set(['role', 'scopes', 'label', 'key', 'key_id', 'party_id', 'expires_at']),
             'ApiKeyCreateRequest'
           );
-          const created = auth.createKey(body);
+          const created = auth.createKey({ ...body, actor_key_id: actor.key_id });
           sendJson(res, 201, created);
           return;
         }
@@ -365,20 +364,20 @@ function createApp(options = {}) {
 
       const authKeyRevokeMatch = pathname.match(/^\/api\/v1\/auth\/keys\/([^/]+)\/revoke$/);
       if (authKeyRevokeMatch && method === 'POST') {
-        auth.authorize(req, ['admin'], 'auth:keys:write');
+        const actor = assertPartyScopedOnly(auth.authorize(req, ['admin'], 'auth:keys:write'), 'auth keys');
         const keyId = decodePathParam(authKeyRevokeMatch[1], 'key_id');
         const body = await readJsonBody(req, { allowEmpty: true });
         assertPlainObject(body, 'ApiKeyRevokeRequest');
         assertNoUnknownKeys(body, new Set(['reason']), 'ApiKeyRevokeRequest');
-        const revoked = auth.revokeKey(keyId, body.reason ?? null);
+        const revoked = auth.revokeKey(keyId, body.reason ?? null, actor.key_id);
         sendJson(res, 200, revoked);
         return;
       }
 
       // Resolver routes
       if (pathname === '/api/v1/resolver/commitments' && method === 'POST') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'resolver:write');
-        const body = await readJsonBody(req);
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'resolver:write');
+        const body = await readJsonBody(req); assertBoundParty(identity, body.party_a_id, body.party_b_id);
         const result = await resolver.createCommitment(body);
         sendJson(res, 201, result);
         return;
@@ -386,9 +385,10 @@ function createApp(options = {}) {
 
       const commitmentGetMatch = pathname.match(/^\/api\/v1\/resolver\/commitments\/([^/]+)$/);
       if (commitmentGetMatch && method === 'GET') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'resolver:read');
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'resolver:read');
         const id = decodePathParam(commitmentGetMatch[1], 'commitment_id');
-        sendJson(res, 200, resolver.getCommitment(id));
+        const commitment = resolver.getCommitment(id);
+        assertBoundCommitment(identity, commitment); sendJson(res, 200, commitment);
         return;
       }
 
@@ -396,10 +396,10 @@ function createApp(options = {}) {
         /^\/api\/v1\/resolver\/commitments\/([^/]+)\/(anchor|proximity-proof|resolve|cancel)$/
       );
       if (commitmentActionMatch && method === 'POST') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'resolver:write');
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'resolver:write');
         const id = decodePathParam(commitmentActionMatch[1], 'commitment_id');
         const action = commitmentActionMatch[2];
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req); assertBoundParty(identity, body.party_id, body.actor_id);
 
         let result;
         if (action === 'anchor') {
@@ -417,7 +417,7 @@ function createApp(options = {}) {
 
       // Recorder adapter routes
       if (pathname === '/api/v1/recorder/events' && method === 'POST') {
-        auth.authorize(req, ['service'], 'recorder:events:write');
+        const identity = auth.authorize(req, ['service'], 'recorder:events:write');
         const body = await readJsonBody(req);
         assertPlainObject(body, 'RecorderEventCreateRequest');
         if (body.actor_id === 'system:resolver') {
@@ -426,7 +426,7 @@ function createApp(options = {}) {
             "actor_id 'system:resolver' is forbidden on HTTP /api/v1/recorder/events"
           );
         }
-        validateRecorderEventCreateRequest(body);
+        validateRecorderEventCreateRequest(body); assertBoundParty(identity, body.actor_id);
 
         const result = await resolver._withCommitmentLock(body.commitment_id, async () => {
           const commitmentRow = db
@@ -553,15 +553,15 @@ function createApp(options = {}) {
         /^\/api\/v1\/recorder\/events\/([^/]+)\/receipts$/
       );
       if (recorderReceiptsMatch && method === 'GET') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'recorder:read');
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'recorder:read');
         const eventId = decodePathParam(recorderReceiptsMatch[1], 'event_id');
         const receipts = await recorderClient.getEventReceipts(eventId);
-        sendJson(res, 200, receipts);
+        assertBoundReceiptBundle(identity, receipts); sendJson(res, 200, receipts);
         return;
       }
 
       if (pathname === '/api/v1/recorder/batches/run' && method === 'POST') {
-        auth.authorize(req, ['admin', 'service'], 'recorder:batches:write');
+        assertPartyScopedOnly(auth.authorize(req, ['admin', 'service'], 'recorder:batches:write'), 'recorder batches');
         const body = await readJsonBody(req, { allowEmpty: true });
         assertPlainObject(body, 'BatchRunRequest');
         assertNoUnknownKeys(body, new Set(['mode']), 'BatchRunRequest');
@@ -574,7 +574,7 @@ function createApp(options = {}) {
         /^\/api\/v1\/recorder\/batches\/([^/]+)\/upgrade$/
       );
       if (recorderBatchUpgradeMatch && method === 'POST') {
-        auth.authorize(req, ['admin', 'service'], 'recorder:batches:write');
+        assertPartyScopedOnly(auth.authorize(req, ['admin', 'service'], 'recorder:batches:write'), 'recorder batches');
         const body = await readJsonBody(req, { allowEmpty: true });
         assertPlainObject(body, 'BatchUpgradeRequest');
         assertNoUnknownKeys(body, new Set([]), 'BatchUpgradeRequest');
@@ -586,7 +586,7 @@ function createApp(options = {}) {
 
       const recorderBatchGetMatch = pathname.match(/^\/api\/v1\/recorder\/batches\/([^/]+)$/);
       if (recorderBatchGetMatch && method === 'GET') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'recorder:read');
+        assertPartyScopedOnly(auth.authorize(req, ['client', 'service', 'admin'], 'recorder:read'), 'recorder batches');
         const batchId = decodePathParam(recorderBatchGetMatch[1], 'batch_id');
         const batch = await recorderClient.getBatch(batchId);
         sendJson(res, 200, batch);
@@ -594,8 +594,8 @@ function createApp(options = {}) {
       }
 
       if (pathname === '/api/v1/recorder/verify' && method === 'POST') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'recorder:verify');
-        const body = await readJsonBody(req);
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'recorder:verify');
+        const body = await readJsonBody(req); assertBoundReceiptBundle(identity, body);
         const requireBatched = url.searchParams.get('require_batched') === 'true';
         const requireAnchored = url.searchParams.get('require_anchored') === 'true';
         const verification = await recorderClient.verifyBundle(body, {
@@ -607,8 +607,8 @@ function createApp(options = {}) {
       }
 
       if (pathname === '/api/v1/recorder/verify-anchored' && method === 'POST') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'recorder:verify');
-        const body = await readJsonBody(req);
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'recorder:verify');
+        const body = await readJsonBody(req); assertBoundReceiptBundle(identity, body);
         const verification = await recorderClient.verifyBundle(body, {
           requireBatched: true,
           requireAnchored: true,
@@ -622,8 +622,8 @@ function createApp(options = {}) {
         /^\/api\/v1\/router\/parties\/([^/]+)\/commitments$/
       );
       if (partyCommitmentsMatch && method === 'GET') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'router:read');
-        const partyId = decodePathParam(partyCommitmentsMatch[1], 'party_id');
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'router:read');
+        const partyId = decodePathParam(partyCommitmentsMatch[1], 'party_id'); assertBoundParty(identity, partyId);
         const vertical = url.searchParams.get('vertical') || undefined;
         const state = url.searchParams.get('state') || undefined;
         sendJson(res, 200, router.getPartyCommitments(partyId, { vertical, state }));
@@ -634,10 +634,10 @@ function createApp(options = {}) {
         /^\/api\/v1\/router\/commitments\/([^/]+)\/route$/
       );
       if (routeCommitmentMatch && method === 'GET') {
-        auth.authorize(req, ['client', 'service', 'admin'], 'router:read');
+        const identity = auth.authorize(req, ['client', 'service', 'admin'], 'router:read');
         const id = decodePathParam(routeCommitmentMatch[1], 'commitment_id');
         const envelope = await router.routeCommitment(id);
-        sendJson(res, 200, envelope);
+        assertBoundCommitment(identity, envelope.commitment); sendJson(res, 200, envelope);
         return;
       }
 

@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { appendLineFsyncSync, writeFileAtomicSync } = require('./atomic-write');
 const { GENESIS_PREV_HASH } = require('./canonical');
 const { createClockGuard } = require('./clock-guard');
 const {
@@ -618,7 +619,7 @@ function createRecorder(options = {}) {
       // H-17 & H-09(b): Write .ots artifact and append roots log ONLY AFTER DB transaction commits.
       if (resolvedOtsDir) {
         fs.mkdirSync(resolvedOtsDir, { recursive: true });
-        fs.writeFileSync(otsFilePath, otsBytes);
+        writeFileAtomicSync(otsFilePath, otsBytes);
       }
 
       if (resolvedRootsFilePath) {
@@ -634,7 +635,7 @@ function createRecorder(options = {}) {
           root_signature: rootSignature,
           created_at: createdAt,
         };
-        fs.appendFileSync(resolvedRootsFilePath, `${JSON.stringify(rootRecord)}\n`, { encoding: 'utf8' });
+        appendLineFsyncSync(resolvedRootsFilePath, JSON.stringify(rootRecord));
       }
 
       return {
@@ -742,7 +743,7 @@ function createRecorder(options = {}) {
 
       if (resolvedOtsDir) {
         fs.mkdirSync(resolvedOtsDir, { recursive: true });
-        fs.writeFileSync(otsFilePath, otsBytes);
+        writeFileAtomicSync(otsFilePath, otsBytes);
       }
 
       if (resolvedRootsFilePath) {
@@ -759,7 +760,7 @@ function createRecorder(options = {}) {
           reanchor_parent_batch_id: parentRow.batch_id,
           created_at: createdAt,
         };
-        fs.appendFileSync(resolvedRootsFilePath, `${JSON.stringify(rootRecord)}\n`, { encoding: 'utf8' });
+        appendLineFsyncSync(resolvedRootsFilePath, JSON.stringify(rootRecord));
       }
 
       reanchored.push({
@@ -827,9 +828,7 @@ function createRecorder(options = {}) {
 
     if (resolvedOtsDir) {
       fs.mkdirSync(resolvedOtsDir, { recursive: true });
-      const tmpOtsPath = `${otsFilePath}.tmp.${process.pid}`;
-      fs.writeFileSync(tmpOtsPath, res.otsBytes);
-      fs.renameSync(tmpOtsPath, otsFilePath);
+      writeFileAtomicSync(otsFilePath, res.otsBytes);
     }
 
     return { ...getBatch(batchId), upgraded: true };

@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { ensurePartyIdColumn } = require('./party-binding'); const { ensureKeyExpiryAudit } = require('./key-expiry-audit');
 
 /**
  * Initialize SQLite database for Engine and Resolver state.
@@ -88,6 +89,7 @@ function openDatabase(dbPath) {
       key_salt TEXT NOT NULL,
       key_hash TEXT NOT NULL UNIQUE,
       label TEXT,
+      party_id TEXT, expires_at TEXT, -- nullable binding/expiry; NULL = legacy
       created_at TEXT NOT NULL,
       revoked_at TEXT,
       revocation_reason TEXT
@@ -96,6 +98,7 @@ function openDatabase(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_api_keys_role
       ON api_keys (role, revoked_at);
   `);
+  ensurePartyIdColumn(db); ensureKeyExpiryAudit(db); // pre-binding/expiry DBs: add columns in place
 
   return db;
 }

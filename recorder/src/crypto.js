@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { writeFileAtomicSync } = require('./atomic-write');
 const { canonicalizeJson, sha256Prefixed } = require('./canonical');
 const cryptoWrapper = require('./crypto-wrapper');
 
@@ -75,11 +76,10 @@ function pqKeyPairFromSeed(seed) {
 }
 
 function writeKeyFileAtomic(filePath, payload) {
-  const dir = path.dirname(filePath);
-  fs.mkdirSync(dir, { recursive: true });
-  const tmpPath = `${filePath}.tmp.${process.pid}`;
-  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2) + '\n', { mode: 0o600 });
-  fs.renameSync(tmpPath, filePath);
+  // Unique tmp name (pid + random nonce) + fsync via the shared helper;
+  // the old pid-only tmp name was predictable and collided across
+  // concurrent writers in one process (joint fix order (c)).
+  writeFileAtomicSync(filePath, JSON.stringify(payload, null, 2) + '\n', { mode: 0o600 });
 }
 
 /**

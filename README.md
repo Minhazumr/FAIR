@@ -9,8 +9,8 @@
 A decentralized behavioral reliability and commitment-tracking protocol —
 trust infrastructure for people and agents who don't know each other yet.
 
-[![Status](https://img.shields.io/badge/status-public%20development-blue)](#status)
-[![Open source](https://img.shields.io/badge/license-MIT-green)](#license)
+[![Status](https://img.shields.io/badge/status-private%20development-blue)](#status)
+[![Open source](https://img.shields.io/badge/open%20source-planned-green)](#license)
 [![Dependencies](https://img.shields.io/badge/external%20dependencies-zero-brightgreen)](#principles)
 [![Runtime](https://img.shields.io/badge/Node.js-%E2%89%A524-339933?logo=node.js&logoColor=white)](#quick-start)
 
@@ -88,7 +88,7 @@ from Fairness Points (reliability).
 
 ```text
 backend/    REST APIs — Engine, Resolver, Router, Recorder adapter
-            (scoring/ is an empty stub: scoring parameters not yet finalized)
+            (scoring/ is an empty stub: scoring math is owner-gated)
 recorder/   Append-only signed event log, Merkle batching, OTS anchoring
 sim/        Simulation harness — fake users running end-to-end commitments
 docs/       FSM, schemas, threat model, API contracts, design notes
@@ -96,8 +96,9 @@ docs/       FSM, schemas, threat model, API contracts, design notes
 
 Key documents:
 
-- [`FAIR-MASTER-REFERENCE.md`](FAIR-MASTER-REFERENCE.md) — the
-  whitepaper: protocol design, principles, and open questions
+- [`FAIR-MASTER-REFERENCE.md`](FAIR-MASTER-REFERENCE.md) — the living
+  whitepaper and protocol truth (§0 Status & Decisions Register governs)
+- [`BRIEF.md`](BRIEF.md) — architect brief, scope, and owner directives
 - [`API.md`](API.md) — API reference
 - [`docs/how-fair-works.md`](docs/how-fair-works.md) — plain-language
   explainer with a real-world example
@@ -122,30 +123,49 @@ cd ../recorder && npm test
 cd ../sim && npm test
 ```
 
+## API key party binding
+
+An API key may be bound to one party (`party_id` at key creation).
+A bound key can only act for that party on commitment, party and
+receipt reads+writes, and cannot use global routes (engine rules,
+key lifecycle, recorder batches). Keys issued before binding have
+`party_id: null` and are flagged `party_binding: "legacy_unbound"`
+in key metadata; they keep their previous behaviour until rotated
+to a bound key. Issue bound keys for party-facing clients; keep
+unbound keys for trusted service/admin use only. Operators must rotate legacy unbound/no-expiry keys to bound keys with expires_at, then revoke the legacy keys.
+
+An API key may also carry `expires_at` at creation; `null` (the
+default, and all pre-expiry keys) means no expiry. Expired keys are
+rejected after digest verification. Key creation/revocation and
+sensitive-scope authorizations append `auth_audit_events` rows with
+the actor `key_id` (listed by `GET /api/v1/auth/keys`); create/revoke
+audit writes are transactional with the key change.
+
 ## Status
 
-FAIR is in **public development**. The backend, recorder, and simulation
+FAIR is in **private development**. The backend, recorder, and simulation
 harness are built and test-verified; the protocol's core design questions
-(scoring parameters and open items H-02 / H-03 / H-11 / D-1) are still
-being decided and are deliberately **not** implemented around.
+(scoring parameters and open items H-02 / H-03 / H-11 / D-1) are held for
+the architect's ruling and are deliberately **not** implemented around.
 
-The first integration target is a services marketplace, integrating FAIR
-as an external trust service through its APIs — the marketplace
-introduces people, FAIR records whether commitments were kept.
+The first client is a services marketplace, integrating FAIR as an external
+trust service through its APIs — the marketplace introduces people, FAIR
+records whether commitments were kept.
 
 ## Contributing
 
-Issues and discussion are welcome. Please read [`AGENTS.md`](AGENTS.md)
-before proposing changes: fix existing code, never scaffold
-replacements; tests are proof; and the open core questions listed there
-are deliberately undecided, so proposals that assume an answer to one
-of them should say so explicitly.
+This repository is private while the protocol is being finalized.
+Contribution guidelines will be published when FAIR opens up. Until then,
+the gates in [`AGENTS.md`](AGENTS.md) bind all work here: fix existing
+code, never scaffold replacements; tests are proof; core decisions
+escalate to the architect.
 
 ## License
 
-FAIR is **open source** under the [MIT License](LICENSE) — low-cost trust
-infrastructure for the globe, free for anyone to use, copy, modify, and
-build on.
+FAIR is **planned to be open source** — low-cost trust infrastructure for
+the globe, free for anyone to run and build on. The license will be chosen
+and added before the repository is made public. Until then, all rights are
+reserved by the architect.
 
 ---
 
